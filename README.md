@@ -187,6 +187,32 @@ After extraction:
 
 The workflow restores regular-file modes and timestamps where possible. It does not restore original UID/GID ownership when run as an ordinary user, and directory metadata is not comprehensively preserved. Sparse and unwritten regions are recreated as holes where the destination supports them. Special files are not restored by the small-manifest extractor.
 
+# Overwrite-overlap audit
+
+This conservative audit used absolute image range `[0, 8589934592)`
+(8.00 GiB), matching the recovery handoff.
+
+- Canonical recovered files scanned: **1,638,758**
+- Files with initialized extents overlapping the unsafe range: **328**
+- Total logical bytes mapped to that range: **7,687,726,528**
+- Extent parsing/read errors during this audit: **0**
+- Detailed list: `overwrite-overlap-files.jsonl`
+
+An overlap means the recovered file contains bytes read from a region that may
+have been replaced by the Ubuntu ISO. It does not prove every overlapping byte
+changed, but every listed file must be treated as potentially corrupted.
+
+Files absent from surviving inode/directory metadata cannot be discovered by
+this audit. A zero overlap count would not prove complete recovery.
+
+```bash
+python3 audit_overwrite_overlap.py \
+  --database recovery-index.sqlite \
+  --image backup.img \
+  --output overwrite-overlap-files.jsonl \
+  --summary overwrite-overlap-summary.md
+```
+
 ## Included programs
 
 | Program | Purpose |
@@ -199,3 +225,4 @@ The workflow restores regular-file modes and timestamps where possible. It does 
 | `extract_recovery_index.py` | Prepare and perform resumable full extraction |
 | `resolve_inode_manifest.py` | Produce a standalone inode/path/extent manifest for smaller runs |
 | `extract_inode_manifest.py` | Safely extract regular files from that manifest |
+| `audit_overwrite_overlap.py` | Create a list of files potentially corrupted by the overwrite |
